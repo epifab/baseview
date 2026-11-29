@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Tag the current master as a truce release and push it.
-# Crates.io publishing is a separate step — run scripts/publish.sh after this.
+# Tag the current master as a truce release and push it, plus its vizia
+# flavour (scripts/release-vizia.sh). Crates.io publishing is a separate
+# step — run scripts/publish.sh after this.
 #
 # Reads the version from Cargo.toml. Bump that first, commit, then run this.
 
@@ -66,4 +67,10 @@ git push truce "$tag"
 
 echo
 echo "Released $tag."
+
+# The same release renamed to `baseview`, for vizia consumers' [patch].
+echo
+scripts/release-vizia.sh "$tag"
+
+echo
 echo "To publish to crates.io: scripts/publish.sh"

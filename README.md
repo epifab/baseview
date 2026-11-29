@@ -199,10 +199,22 @@ Releases before 0.2.0 were `0.1.1-truce.N` pre-releases of upstream 0.1.1, which
 Each release tag (`vX.Y.Z`) records the upstream commit the release is based on and the patches on top of it. The scripts in `scripts/`:
 
 - `scripts/bump.sh patch | minor | X.Y.Z` - bump the version in `Cargo.toml`, refresh `Cargo.lock`, and commit.
-- `scripts/release.sh` - on `master`: verify, tag `vX.Y.Z` (with the upstream base and patch list), and push `master` and the tag to the `truce` remote.
+- `scripts/release.sh` - on `master`: verify, tag `vX.Y.Z` (with the upstream base and patch list), push `master` and the tag to the `truce` remote, then run `release-vizia.sh` for it.
+- `scripts/release-vizia.sh [vX.Y.Z] [--no-push]` - cut the release's [vizia flavour](#vizia-flavour): tag `vizia/vX.Y.Z` and move the `baseview-truce-vizia` branch to it. Idempotent.
 - `scripts/publish.sh` - `cargo publish` to crates.io, only from the tagged commit.
 - `scripts/verify.sh` - fmt, check, clippy and tests on the host, which the other two run first.
 - `scripts/sync-upstream.sh` - fetch RustAudio/baseview's `master` and replay the fork's patches on top, to pick up upstream changes before bumping. Keeps the patch set small rather than letting the fork drift.
+
+## Vizia flavour
+
+[vizia](https://github.com/vizia/vizia) depends on `baseview` by git URL. Cargo applies a `[patch]` only when the patch's package name matches the one requested, so a vizia consumer can substitute this fork for that pin only under the name `baseview`, which the crates.io package can't take. Each release therefore has a twin: the same commit plus one commit renaming the package (and the examples' dependency on it) to `baseview`. `scripts/release-vizia.sh` builds it in a temporary worktree, checks that it compiles and tags it `vizia/vX.Y.Z`. It is never published. A vizia consumer pins it with:
+
+```toml
+[patch."https://github.com/vizia/baseview.git"]
+baseview = { git = "https://github.com/truce-audio/baseview.git", tag = "vizia/v0.2.1" }
+```
+
+The `baseview-truce-vizia` branch follows the latest twin, for anyone tracking it by branch. Pin a tag instead: the branch is replaced on every release. Before it first leaves a commit that has no vizia tag, the script tags that commit (its tip until 0.2.1, `0.1.1-truce.13`, is `vizia/v0.1.1-truce.13`), so lockfiles that pinned it through the branch, such as truce 7.0.0 and 7.0.1, keep resolving.
 
 ## License
 
