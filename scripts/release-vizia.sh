@@ -120,21 +120,25 @@ old_tip=""
 if git fetch --quiet "$remote" "refs/heads/$branch" 2>/dev/null; then
     old_tip=$(git rev-parse FETCH_HEAD)
 fi
+# The old tip's vizia tag: one it already has, or a new one. Either way it
+# is pushed below - a tag that exists only locally (say, from an earlier
+# --no-push run) would otherwise leave the tip unreferenced on the remote
+# once the branch moves.
 keep_tag=""
-old_tip_tags=""
-if [[ -n "$old_tip" ]]; then
-    old_tip_tags=$(git tag --points-at "$old_tip")
-fi
-if [[ -n "$old_tip" && "$old_tip" != "$twin" && $'\n'"$old_tip_tags" != *$'\n'vizia/* ]]; then
-    keep_tag="vizia/v$(version_at "$old_tip")"
-    if existing=$(git rev-parse -q --verify "$keep_tag^{commit}"); then
-        if [[ "$existing" != "$old_tip" ]]; then
-            echo "$keep_tag exists at another commit; can't tag $branch's tip with it."
-            exit 1
+if [[ -n "$old_tip" && "$old_tip" != "$twin" ]]; then
+    tip_tags=$(git tag --points-at "$old_tip" --list 'vizia/*')
+    keep_tag=${tip_tags%%$'\n'*}
+    if [[ -z "$keep_tag" ]]; then
+        keep_tag="vizia/v$(version_at "$old_tip")"
+        if existing=$(git rev-parse -q --verify "$keep_tag^{commit}"); then
+            if [[ "$existing" != "$old_tip" ]]; then
+                echo "$keep_tag exists at another commit; can't tag $branch's tip with it."
+                exit 1
+            fi
+        else
+            git tag -a "$keep_tag" "$old_tip" -m "Former $branch tip, kept for lockfiles that pinned it"
+            echo "Tagged $branch's current tip as $keep_tag."
         fi
-    else
-        git tag -a "$keep_tag" "$old_tip" -m "Former $branch tip, kept for lockfiles that pinned it"
-        echo "Tagged $branch's current tip as $keep_tag."
     fi
 fi
 
