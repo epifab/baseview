@@ -260,6 +260,15 @@ impl EventLoop {
                     }));
                 }
                 detail => {
+                    // A click into an embedded editor takes the keyboard
+                    // focus, or text fields never see a key in hosts that
+                    // keep the focus on a window of their own (Carla). The
+                    // ignored-key forwarding below still hands unused keys
+                    // (Space, transport shortcuts) to the host. A top-level
+                    // window is focused by the window manager instead.
+                    if self.window.embed_parent_id.is_some() && !self.window.has_focus() {
+                        self.window.focus();
+                    }
                     let button_id = mouse_id(detail);
                     self.handle_event(Event::Mouse(MouseEvent::ButtonPressed {
                         button: button_id,

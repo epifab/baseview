@@ -15,9 +15,10 @@ use raw_window_handle::{
 use x11rb::connection::Connection;
 use x11rb::protocol::xproto::{
     AtomEnum, ChangeWindowAttributesAux, ConfigureWindowAux, ConnectionExt as _, CreateGCAux,
-    CreateWindowAux, EventMask, PropMode, Visualid, Window as XWindow, WindowClass,
+    CreateWindowAux, EventMask, InputFocus, PropMode, Visualid, Window as XWindow, WindowClass,
 };
 use x11rb::wrapper::ConnectionExt as _;
+use x11rb::CURRENT_TIME;
 
 use super::XcbConnection;
 use crate::{
@@ -117,6 +118,32 @@ pub(crate) struct WindowInner {
     /// resulting `ConfigureNotify` so the new physical size is converted to
     /// logical at the new scale rather than the stale creation-time scale.
     pub(crate) pending_scale: Cell<Option<f64>>,
+}
+
+impl WindowInner {
+    /// Whether this window currently holds the X keyboard focus.
+    pub(crate) fn has_focus(&self) -> bool {
+        let conn = &self.xcb_connection.conn;
+        conn.get_input_focus()
+            .ok()
+            .and_then(|cookie| cookie.reply().ok())
+            .is_some_and(|reply| reply.focus == self.window_id)
+    }
+
+    /// Take the X keyboard focus.
+    ///
+    /// Embedded in a host, keys only reach this window when it, or an
+    /// ancestor of it, holds the focus and the pointer is over it. Hosts that
+    /// park the focus on a window of their own beside our branch (Carla's
+    /// editor window gives it to a 1x1 focus proxy) never send us a key, so
+    /// the editor takes the focus itself, as the Windows backend and other
+    /// plug-in toolkits do on a click. Revert-to-parent hands the focus back
+    /// to the host when this window goes away.
+    pub(crate) fn focus(&self) {
+        let conn = &self.xcb_connection.conn;
+        let _ = conn.set_input_focus(InputFocus::PARENT, self.window_id, CURRENT_TIME);
+        let _ = conn.flush();
+    }
 }
 
 pub struct Window<'a> {
@@ -353,11 +380,11 @@ impl<'a> Window<'a> {
     }
 
     pub fn has_focus(&mut self) -> bool {
-        unimplemented!()
+        self.inner.has_focus()
     }
 
     pub fn focus(&mut self) {
-        unimplemented!()
+        self.inner.focus()
     }
 
     pub fn resize(&mut self, size: Size) {
